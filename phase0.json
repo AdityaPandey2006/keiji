@@ -1,0 +1,157 @@
+{
+  "phase": 0,
+  "title": "Learn and prepare",
+  "project": "keiji",
+  "goal": "Understand the basic OCI bundle to runc flow before writing project code.",
+  "completed": true,
+  "environment": {
+    "os": "Linux",
+    "kernel": "6.8.0-124-generic",
+    "architecture": "x86_64",
+    "go_version": "go1.22.2 linux/amd64",
+    "runc_version": "1.3.5",
+    "oci_runtime_spec": "1.2.1",
+    "busybox_version": "1.36.1"
+  },
+  "concepts_learned": [
+    {
+      "name": "OCI bundle",
+      "summary": "A directory containing config.json and rootfs/ that describes a container."
+    },
+    {
+      "name": "config.json",
+      "summary": "The OCI runtime configuration file. It tells runc what process to start, what environment to use, what root filesystem to mount, and what isolation settings to apply."
+    },
+    {
+      "name": "rootfs",
+      "summary": "The directory that becomes / inside the container."
+    },
+    {
+      "name": "runc",
+      "summary": "A low-level OCI runtime that reads an OCI bundle and starts a Linux process with container isolation."
+    },
+    {
+      "name": "runc spec",
+      "summary": "A command that generates a starter OCI config.json in the current directory."
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "name": "Checked Go installation",
+      "command": "go version",
+      "result": "go version go1.22.2 linux/amd64"
+    },
+    {
+      "step": 2,
+      "name": "Checked runc installation",
+      "command": "runc --version",
+      "result": "runc version 1.3.5, OCI runtime spec 1.2.1"
+    },
+    {
+      "step": 3,
+      "name": "Checked Linux kernel",
+      "command": "uname -a",
+      "result": "Linux 6.8.0-124-generic x86_64"
+    },
+    {
+      "step": 4,
+      "name": "Checked BusyBox availability",
+      "command": "busybox",
+      "result": "BusyBox v1.36.1 was available and included sh, echo, ls, pwd, and other useful commands."
+    },
+    {
+      "step": 5,
+      "name": "Checked BusyBox binary type",
+      "command": "which busybox && ldd \"$(which busybox)\"",
+      "result": "/usr/bin/busybox was static: ldd reported 'not a dynamic executable'."
+    },
+    {
+      "step": 6,
+      "name": "Created a minimal root filesystem",
+      "commands": [
+        "mkdir -p test-bundle/rootfs/bin",
+        "cp \"$(which busybox)\" test-bundle/rootfs/bin/busybox",
+        "ln -s busybox test-bundle/rootfs/bin/sh"
+      ],
+      "result": "Created rootfs/bin/busybox and rootfs/bin/sh -> busybox."
+    },
+    {
+      "step": 7,
+      "name": "Verified rootfs contents",
+      "command": "ls -l test-bundle/rootfs/bin",
+      "result": "busybox executable and sh symlink were present."
+    },
+    {
+      "step": 8,
+      "name": "Generated OCI config",
+      "commands": [
+        "cd test-bundle",
+        "runc spec"
+      ],
+      "result": "Created test-bundle/config.json."
+    },
+    {
+      "step": 9,
+      "name": "Inspected OCI process config",
+      "command": "sed -n '/\"process\": {/,/\"root\": {/p' config.json",
+      "result": "Confirmed the generated config started sh with terminal enabled."
+    },
+    {
+      "step": 10,
+      "name": "Ran the bundle interactively with runc",
+      "command": "sudo runc run keiji-test",
+      "inside_container_commands": [
+        "echo hello-from-inside-container",
+        "pwd",
+        "ls /",
+        "exit"
+      ],
+      "result": "The container started a BusyBox shell, printed expected output, showed / as the working directory, listed bin/dev/proc/sys, and exited cleanly."
+    },
+    {
+      "step": 11,
+      "name": "Checked for leftover runc containers",
+      "command": "sudo runc list",
+      "result": "No containers were listed."
+    },
+    {
+      "step": 12,
+      "name": "Changed the bundle to run non-interactively",
+      "config_changes": [
+        "Changed process.terminal from true to false.",
+        "Changed process.args from [\"sh\"] to [\"sh\", \"-c\", \"echo hello-from-noninteractive-container; pwd; ls /\"]"
+      ],
+      "result": "The bundle became suitable for wrapper-style execution and stdout capture."
+    },
+    {
+      "step": 13,
+      "name": "Ran the non-interactive bundle with runc",
+      "command": "sudo runc run keiji-test",
+      "stdout": [
+        "hello-from-noninteractive-container",
+        "/",
+        "bin",
+        "dev",
+        "proc",
+        "sys"
+      ],
+      "exit_code": 0,
+      "result": "The container ran, printed predictable stdout, exited successfully, and left no container state behind."
+    }
+  ],
+  "final_flow_verified": "OCI bundle -> runc -> isolated Linux process -> stdout -> exit code",
+  "bundle_created": {
+    "path": "test-bundle",
+    "files": [
+      "test-bundle/config.json",
+      "test-bundle/rootfs/bin/busybox",
+      "test-bundle/rootfs/bin/sh"
+    ]
+  },
+  "ready_for_next_phase": true,
+  "next_phase": {
+    "phase": 1,
+    "goal": "Create a minimal Go CLI skeleton with keiji version."
+  }
+}
